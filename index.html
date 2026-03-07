@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PrimeFlix | Stream Now</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        /* --- 1. CSS VARIABLES --- */
+        :root {
+            --primary: #00a8e1;
+            --accent: #e50914;
+            --bg: #0f171e;
+            --surface: #1a242f;
+            --text: #ffffff;
+            --header-bg: rgba(17, 17, 17, 0.95);
+            --border-color: #333;
+            --input-bg: #222;
+        }
+
+        .light-mode {
+            --primary: #005f80;
+            --accent: #e50914;
+            --bg: #f4f6f8;
+            --surface: #ffffff;
+            --text: #111111;
+            --header-bg: rgba(255, 255, 255, 0.95);
+            --border-color: #ddd;
+            --input-bg: #f0f0f0;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            transition: background 0.3s, color 0.3s;
+        }
+
+        /* --- 2. HEADER --- */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 5%;
+            background: var(--header-bg);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-color);
+            transition: background 0.3s;
+        }
+
+        header h1 { color: var(--primary); margin: 0; font-size: 24px; letter-spacing: -1px; cursor: pointer; }
+        .controls { display: flex; align-items: center; gap: 15px; }
+        #theme-toggle { background: none; border: none; font-size: 24px; cursor: pointer; transition: transform 0.3s; }
+        #theme-toggle:hover { transform: scale(1.1); }
+
+        header input {
+            padding: 10px 20px;
+            border-radius: 25px;
+            border: 1px solid var(--border-color);
+            background: var(--input-bg);
+            color: var(--text);
+            width: 200px;
+            transition: 0.3s;
+        }
+        header input:focus { width: 300px; outline: none; border-color: var(--primary); }
+
+        /* --- 3. CATEGORY & WATCHLIST FILTERS --- */
+        .genres {
+            display: flex; gap: 12px; padding: 20px 5% 0; overflow-x: auto; scrollbar-width: none; 
+        }
+        .genres::-webkit-scrollbar { display: none; }
+
+        .genre-btn {
+            background: var(--surface); color: var(--text); border: 1px solid var(--border-color);
+            padding: 8px 20px; border-radius: 20px; cursor: pointer; white-space: nowrap; transition: 0.3s; font-weight: 500;
+        }
+        .genre-btn:hover, .genre-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+        
+        #my-list-btn { background: var(--primary); color: white; border-color: var(--primary); }
+
+        /* --- 4. MOVIE GRID & CARDS --- */
+        .container { padding: 0 5%; min-height: 75vh; }
+        .section-title { margin: 30px 0 20px; font-size: 22px; border-left: 4px solid var(--accent); padding-left: 15px; }
+
+        .movie-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 25px; }
+
+        .movie-card {
+            background: var(--surface); border-radius: 12px; overflow: hidden; cursor: pointer;
+            transition: all 0.3s; position: relative; box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+        .movie-card:hover { transform: translateY(-10px); box-shadow: 0 15px 30px rgba(0,0,0,0.3); }
+        .movie-card img { width: 100%; aspect-ratio: 2/3; object-fit: cover; display: block; }
+
+        .movie-info {
+            padding: 12px; background: linear-gradient(transparent, rgba(0,0,0,0.9));
+            position: absolute; bottom: 0; width: 100%; box-sizing: border-box; color: white;
+        }
+        .movie-info h3 { margin: 0; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .rating { color: #ffb400; font-size: 12px; margin-top: 4px; display: block; }
+
+        /* --- 5. HEART (FAVORITE) BUTTON --- */
+        .fav-btn {
+            position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.6);
+            border-radius: 50%; padding: 8px; font-size: 14px; z-index: 10;
+            transition: 0.3s; filter: grayscale(100%); opacity: 0.8; cursor: pointer;
+        }
+        .fav-btn:hover { transform: scale(1.2); opacity: 1; }
+        .fav-btn.active { filter: grayscale(0%); opacity: 1; }
+
+        /* --- 6. LOAD MORE BUTTON --- */
+        .load-more-container { text-align: center; margin: 40px 0; }
+        #load-more {
+            background: var(--primary); color: white; border: none; padding: 12px 35px;
+            font-size: 16px; font-weight: bold; border-radius: 25px; cursor: pointer; transition: 0.3s; display: none;
+        }
+        #load-more:hover { transform: scale(1.05); box-shadow: 0 5px 15px rgba(0, 168, 225, 0.4); }
+
+        /* --- 7. MODAL & FOOTER --- */
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95); z-index: 1000; justify-content: center; align-items: center;
+        }
+        .modal-content { width: 80%; max-width: 900px; aspect-ratio: 16/9; position: relative; background: #000; border-radius: 15px; overflow: hidden; }
+        .close-btn { position: absolute; top: -40px; right: 0; color: white; font-size: 30px; cursor: pointer; }
+        iframe { width: 100%; height: 100%; border: none; }
+
+        .site-footer {
+            background: var(--header-bg); padding: 40px 5%; margin-top: 60px; border-top: 1px solid var(--border-color);
+            display: flex; flex-direction: column; align-items: center; gap: 15px; text-align: center;
+        }
+        .site-footer img { width: 150px; opacity: 0.8; }
+        .site-footer p { color: #888; font-size: 12px; max-width: 500px; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1 onclick="resetHome()">Prime<span>Flix</span></h1>
+    <div class="controls">
+        <button id="theme-toggle" title="Toggle Light/Dark Mode">☀️</button>
+        <input id="search" type="text" placeholder="Search any movie...">
+    </div>
+</header>
+
+<div class="genres">
+    <button class="genre-btn active" data-id="home">Trending Now</button>
+    <button class="genre-btn" data-id="28">Action</button>
+    <button class="genre-btn" data-id="35">Comedy</button>
+    <button class="genre-btn" data-id="878">Sci-Fi</button>
+    <button class="genre-btn" data-id="27">Horror</button>
+    <button class="genre-btn" id="my-list-btn" data-id="watchlist">❤️ My List</button>
+</div>
+
+<div class="container">
+    <section class="category">
+        <h2 class="section-title" id="current-category-title">Trending Now</h2>
+        <div class="movie-grid" id="movie-grid">
+            <h3 id="loading-text">Loading movies...</h3>
+        </div>
+        
+        <div class="load-more-container">
+            <button id="load-more">Load More Movies</button>
+        </div>
+    </section>
+</div>
+
+<div class="modal-overlay" id="modal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeTrailer()">&times;</span>
+        <iframe id="videoPlayer" src="" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+    </div>
+</div>
+
+<footer class="site-footer">
+    <img src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_long_2-9665a76b1ae401a510ec1e0ca40ddcb3b0cfe45f1d51b77a308fea0845885648.svg" alt="TMDB Logo">
+    <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+</footer>
+
+<script>
+    // --- 1. SETUP API & GLOBALS ---
+    const API_KEY = 'd1f990b178ba8366dbcb181928597f0a'; 
+    const BASE_URL = 'https://api.themoviedb.org/3';
+    const IMG_URL = 'https://image.tmdb.org/t/p/w500';
+
+    const movieGrid = document.getElementById("movie-grid");
+    const loadMoreBtn = document.getElementById("load-more");
+    const categoryTitle = document.getElementById("current-category-title");
+    const searchInput = document.getElementById("search");
+
+    let currentPage = 1;
+    let currentMode = 'trending'; // Can be: 'trending', 'genre', 'search', or 'watchlist'
+    let currentGenreId = '';
+    let searchQuery = '';
+    
+    // Get Watchlist from Local Storage (or create empty array)
+    let myWatchlist = JSON.parse(localStorage.getItem('primeflix_watchlist')) || [];
+
+    // --- 2. FETCH MOVIES FROM TMDB ---
+    async function fetchMovies(append = false) {
+        try {
+            let url = '';
+            
+            // Determine which URL to call based on the current mode
+            if (currentMode === 'trending') {
+                url = `${BASE_URL}/trending/movie/week?api_key=${API_KEY}&page=${currentPage}`;
+            } else if (currentMode === 'genre') {
+                url = `${BASE_URL}/discover/movie?api_key=${API_KEY}&with_genres=${currentGenreId}&page=${currentPage}`;
+            } else if (currentMode === 'search') {
+                url = `${BASE_URL}/search/movie?api_key=${API_KEY}&query=${encodeURIComponent(searchQuery)}&page=${currentPage}`;
+            }
+
+            const response = await fetch(url);
+            if (!response.ok) throw new Error("Network error.");
+            
+            const data = await response.json();
+            
+            // If it's a search and no movies are found
+            if (data.results.length === 0 && !append) {
+                movieGrid.innerHTML = `<h3>No movies found for "${searchQuery}"</h3>`;
+                loadMoreBtn.style.display = "none";
+                return;
+            }
+
+            displayMovies(data.results, append);
+            
+            // Hide load more button if there are no more pages
+            if (data.total_pages <= currentPage) {
+                loadMoreBtn.style.display = "none";
+            } else {
+                loadMoreBtn.style.display = "inline-block";
+            }
+
+        } catch (error) {
+            if (!append) movieGrid.innerHTML = `<span style="color:var(--accent)">Error loading movies.</span>`;
+            console.error(error);
+        }
+    }
+
+    // --- 3. RENDER MOVIES ON SCREEN ---
+    function displayMovies(movies, append) {
+        if (!append) movieGrid.innerHTML = ''; 
+
+        movies.forEach(movie => {
+            if (!movie.poster_path) return; // Skip movies without images
+
+            // Check if this movie is already in our Watchlist array
+            const isSaved = myWatchlist.some(savedMovie => savedMovie.id === movie.id);
+            const heartClass = isSaved ? 'fav-btn active' : 'fav-btn';
+
+            const posterPath = IMG_URL + movie.poster_path;
+            const safeTitle = movie.title.replace(/'/g, "&apos;").replace(/"/g, "&quot;"); // Prevent HTML breaking
+
+            const html = `
+                <div class="movie-card" data-id="${movie.id}">
+                    <div class="${heartClass}" 
+                         onclick="toggleWatchlist(event, ${movie.id}, '${safeTitle}', '${movie.poster_path}', ${movie.vote_average})">❤️</div>
+                    
+                    <img src="${posterPath}" alt="${safeTitle}" loading="lazy">
+                    <div class="movie-info">
+                        <h3>${movie.title}</h3>
+                        <span class="rating">⭐ ${movie.vote_average ? movie.vote_average.toFixed(1) : 'NR'}</span>
+                    </div>
+                </div>
+            `;
+            movieGrid.insertAdjacentHTML('beforeend', html);
+        });
+
+        // Re-attach clicks to open trailers
+        document.querySelectorAll('.movie-card').forEach(card => {
+            card.onclick = (e) => {
+                // Ignore click if the user was clicking the heart button
+                if (!e.target.classList.contains('fav-btn')) {
+                    playTrailer(card.dataset.id);
+                }
+            };
+        });
+    }
+
+    // --- 4. WATCHLIST LOGIC (FAVORITES) ---
+    function toggleWatchlist(event, id, title, poster_path, vote_average) {
+        event.stopPropagation(); // Stop the trailer from opening when clicking the heart
+        
+        const btn = event.target;
+        const movieIndex = myWatchlist.findIndex(m => m.id === id);
+
+        if (movieIndex > -1) {
+            // It's already saved, so remove it
+            myWatchlist.splice(movieIndex, 1);
+            btn.classList.remove('active');
+        } else {
+            // Not saved yet, add to array
+            myWatchlist.push({ id, title, poster_path, vote_average });
+            btn.classList.add('active');
+        }
+
+        // Save updated list back to the browser's Local Storage
+        localStorage.setItem('primeflix_watchlist', JSON.stringify(myWatchlist));
+
+        // If we are currently viewing the "My List" tab, automatically remove the movie card from the screen
+        if (currentMode === 'watchlist') {
+            btn.closest('.movie-card').remove();
+            if (myWatchlist.length === 0) {
+                movieGrid.innerHTML = `<h3>Your Watchlist is empty. Add some movies!</h3>`;
+            }
+        }
+    }
+
+    // --- 5. CATEGORY / TAB CLICKS ---
+    document.querySelectorAll(".genre-btn").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+            // Highlight the active button
+            document.querySelectorAll(".genre-btn").forEach(b => b.classList.remove("active"));
+            e.target.classList.add("active");
+
+            const id = e.target.dataset.id;
+            currentPage = 1;
+            searchInput.value = ''; // Clear search bar
+
+            if (id === "home") {
+                currentMode = 'trending';
+                categoryTitle.innerText = "Trending Now";
+                fetchMovies(false);
+            } else if (id === "watchlist") {
+                currentMode = 'watchlist';
+                categoryTitle.innerText = "My List";
+                loadMoreBtn.style.display = "none";
+                
+                if (myWatchlist.length === 0) {
+                    movieGrid.innerHTML = `<h3>Your Watchlist is empty. Go find some movies!</h3>`;
+                } else {
+                    displayMovies(myWatchlist.reverse(), false); // Reverse shows newest added first
+                }
+            } else {
+                currentMode = 'genre';
+                currentGenreId = id;
+                categoryTitle.innerText = e.target.innerText + " Movies";
+                fetchMovies(false);
+            }
+        });
+    });
+
+    // --- 6. TRUE GLOBAL SEARCH (DEBOUNCED) ---
+    let searchTimeout;
+    searchInput.addEventListener("input", (e) => {
+        clearTimeout(searchTimeout); // Stop the previous timer
+        
+        searchQuery = e.target.value.trim();
+
+        if (searchQuery === "") {
+            resetHome();
+            return;
+        }
+
+        // Wait 500ms after user stops typing before calling the API
+        searchTimeout = setTimeout(() => {
+            document.querySelectorAll(".genre-btn").forEach(b => b.classList.remove("active"));
+            currentMode = 'search';
+            currentPage = 1;
+            categoryTitle.innerText = `Search Results for "${searchQuery}"`;
+            fetchMovies(false);
+        }, 500); 
+    });
+
+    function resetHome() {
+        searchInput.value = '';
+        document.querySelector('[data-id="home"]').click(); // Programmatically click the Home button
+    }
+
+    // --- 7. LOAD MORE BUTTON ---
+    loadMoreBtn.addEventListener("click", () => {
+        currentPage++;
+        fetchMovies(true);
+    });
+
+    // --- 8. TRAILER LOGIC ---
+    async function playTrailer(movieId) {
+        try {
+            const response = await fetch(`${BASE_URL}/movie/${movieId}/videos?api_key=${API_KEY}&language=en-US`);
+            const data = await response.json();
+            const trailer = data.results.find(vid => vid.site === "YouTube" && vid.type === "Trailer") || data.results.find(vid => vid.site === "YouTube");
+
+            if (trailer) {
+                document.getElementById("videoPlayer").src = `https://www.youtube.com/embed/${trailer.key}?autoplay=1`;
+                document.getElementById("modal").style.display = "flex";
+                document.body.style.overflow = "hidden";
+            } else {
+                alert("No trailer found for this movie on TMDB!");
+            }
+        } catch (error) {
+            console.error("Could not load trailer.", error);
+        }
+    }
+
+    // --- 9. UTILITIES ---
+    const themeToggle = document.getElementById("theme-toggle");
+    themeToggle.addEventListener("click", () => {
+        document.body.classList.toggle("light-mode");
+        themeToggle.innerText = document.body.classList.contains("light-mode") ? "🌙" : "☀️";
+    });
+
+    const modal = document.getElementById("modal");
+    function closeTrailer() {
+        modal.style.display = "none";
+        document.getElementById("videoPlayer").src = ""; 
+        document.body.style.overflow = "auto";
+    }
+    window.onclick = (e) => { if (e.target === modal) closeTrailer(); }
+
+    // INITIAL LOAD
+    fetchMovies(false);
+
+</script>
+</body>
+</html>
