@@ -81,6 +81,7 @@
         .genre-btn:hover, .genre-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
         
         #my-list-btn { background: var(--primary); color: white; border-color: var(--primary); }
+        #watched-btn { background: #00c853; color: white; border-color: #00c853; }
 
         /* --- 4. MOVIE GRID & CARDS --- */
         .container { padding: 0 5%; min-height: 75vh; }
@@ -110,6 +111,23 @@
         }
         .fav-btn:hover { transform: scale(1.2); opacity: 1; }
         .fav-btn.active { filter: grayscale(0%); opacity: 1; }
+
+        /* --- 5b. WATCHED (COMPLETED) BUTTON --- */
+        .watched-btn {
+            position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,0.7); backdrop-filter: blur(6px);
+            border: 1px solid rgba(255,255,255,0.2); border-radius: 20px;
+            padding: 6px 14px; font-size: 11px; font-weight: 600; z-index: 10;
+            transition: all 0.3s; opacity: 0; cursor: pointer;
+            color: #ccc; white-space: nowrap; letter-spacing: 0.3px;
+        }
+        .movie-card:hover .watched-btn { opacity: 1; }
+        .watched-btn:hover { background: rgba(0,200,83,0.3); border-color: #00c853; color: #fff; transform: translateX(-50%) scale(1.05); }
+        .watched-btn.active {
+            background: rgba(0,200,83,0.85); border-color: #00c853;
+            color: #fff; opacity: 1;
+        }
+        .watched-btn.active:hover { background: rgba(200,0,0,0.5); border-color: #e53935; }
 
         /* --- 6. LOAD MORE BUTTON --- */
         .load-more-container { text-align: center; margin: 40px 0; }
@@ -153,6 +171,7 @@
     <button class="genre-btn" data-id="878">Sci-Fi</button>
     <button class="genre-btn" data-id="27">Horror</button>
     <button class="genre-btn" id="my-list-btn" data-id="watchlist">❤️ My List</button>
+    <button class="genre-btn" id="watched-btn" data-id="watched">✅ Completed</button>
 </div>
 
 <div class="container">
@@ -192,12 +211,14 @@
     const searchInput = document.getElementById("search");
 
     let currentPage = 1;
-    let currentMode = 'trending'; // Can be: 'trending', 'genre', 'search', or 'watchlist'
+    let currentMode = 'trending'; // Can be: 'trending', 'genre', 'search', 'watchlist', or 'watched'
     let currentGenreId = '';
     let searchQuery = '';
     
     // Get Watchlist from Local Storage (or create empty array)
     let myWatchlist = JSON.parse(localStorage.getItem('primeflix_watchlist')) || [];
+    // Get Watched list from Local Storage
+    let myWatched = JSON.parse(localStorage.getItem('primeflix_watched')) || [];
 
     // --- 2. FETCH MOVIES FROM TMDB ---
     async function fetchMovies(append = false) {
@@ -251,14 +272,20 @@
             const isSaved = myWatchlist.some(savedMovie => savedMovie.id === movie.id);
             const heartClass = isSaved ? 'fav-btn active' : 'fav-btn';
 
+            // Check if this movie is already in our Watched array
+            const isWatched = myWatched.some(w => w.id === movie.id);
+            const watchedClass = isWatched ? 'watched-btn active' : 'watched-btn';
+            const cardClass = isWatched ? 'movie-card is-watched' : 'movie-card';
+
             const posterPath = IMG_URL + movie.poster_path;
             const safeTitle = movie.title.replace(/'/g, "&apos;").replace(/"/g, "&quot;"); // Prevent HTML breaking
 
             const html = `
-                <div class="movie-card" data-id="${movie.id}">
+                <div class="${cardClass}" data-id="${movie.id}">
                     <div class="${heartClass}" 
                          onclick="toggleWatchlist(event, ${movie.id}, '${safeTitle}', '${movie.poster_path}', ${movie.vote_average})">❤️</div>
-                    
+                    <div class="${watchedClass}" 
+                         onclick="toggleWatched(event, ${movie.id}, '${safeTitle}', '${movie.poster_path}', ${movie.vote_average})">${isWatched ? 'Watched ✓' : '+ Add to Watched'}</div>
                     <img src="${posterPath}" alt="${safeTitle}" loading="lazy">
                     <div class="movie-info">
                         <h3>${movie.title}</h3>
@@ -309,6 +336,37 @@
         }
     }
 
+    // --- 4b. WATCHED / COMPLETED LOGIC ---
+    function toggleWatched(event, id, title, poster_path, vote_average) {
+        event.stopPropagation();
+        
+        const btn = event.target;
+        const card = btn.closest('.movie-card');
+        const movieIndex = myWatched.findIndex(m => m.id === id);
+
+        if (movieIndex > -1) {
+            myWatched.splice(movieIndex, 1);
+            btn.classList.remove('active');
+            card.classList.remove('is-watched');
+            btn.textContent = '+ Add to Watched';
+        } else {
+            myWatched.push({ id, title, poster_path, vote_average });
+            btn.classList.add('active');
+            card.classList.add('is-watched');
+            btn.textContent = 'Watched \u2713';
+        }
+
+        localStorage.setItem('primeflix_watched', JSON.stringify(myWatched));
+
+        // If viewing the "Watched" tab, remove the un-watched card from the screen
+        if (currentMode === 'watched') {
+            card.remove();
+            if (myWatched.length === 0) {
+                movieGrid.innerHTML = `<h3>No movies marked as watched yet.</h3>`;
+            }
+        }
+    }
+
     // --- 5. CATEGORY / TAB CLICKS ---
     document.querySelectorAll(".genre-btn").forEach(btn => {
         btn.addEventListener("click", (e) => {
@@ -332,7 +390,17 @@
                 if (myWatchlist.length === 0) {
                     movieGrid.innerHTML = `<h3>Your Watchlist is empty. Go find some movies!</h3>`;
                 } else {
-                    displayMovies(myWatchlist.reverse(), false); // Reverse shows newest added first
+                    displayMovies([...myWatchlist].reverse(), false);
+                }
+            } else if (id === "watched") {
+                currentMode = 'watched';
+                categoryTitle.innerText = "Completed Watching";
+                loadMoreBtn.style.display = "none";
+                
+                if (myWatched.length === 0) {
+                    movieGrid.innerHTML = `<h3>No movies marked as watched yet. Start watching!</h3>`;
+                } else {
+                    displayMovies([...myWatched].reverse(), false);
                 }
             } else {
                 currentMode = 'genre';
